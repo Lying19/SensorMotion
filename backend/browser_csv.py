@@ -10,7 +10,7 @@ def is_browser_csv(content):
     try:return set(COLS).issubset(pd.read_csv(io.BytesIO(content),nrows=0).columns)
     except (ValueError,UnicodeError):return False
 def read_browser(content):
-    df=pd.read_csv(io.BytesIO(content),usecols=lambda c:c in COLS+GRAV)
+    df=pd.read_csv(io.BytesIO(content) if isinstance(content,(bytes,bytearray)) else content,usecols=lambda c:c in COLS+GRAV)
     for c in GRAV:
         if c not in df:df[c]=np.nan
     for c in ['seconds_elapsed',*ACC,*GYR,*GRAV]:

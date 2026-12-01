@@ -11,6 +11,7 @@ import numpy as np
 import pandas as pd
 import scipy, sklearn, joblib
 from features_a1 import FIELDS,G4,replay,prep
+from compact_rf import CompactRF
 
 MODEL_DIR=Path(os.environ.get('SENSORMOTION_MODEL_DIR',Path(__file__).resolve().parent/'models'/'a1_g6'))
 LABELS={'MRT':'捷運','bus':'公車','car':'汽車'}
@@ -45,6 +46,14 @@ class Predictor:
     def load(self,key):
         if key not in self.models:
             name=MODELS[key]; info=self.manifest['models'][name]; path=self.root/(name+'.joblib')
+            compact=self.manifest.get('compact_rf') if key=='RF' else None
+            if compact is not None:
+                cp=self.root/'RF-H3.compact.npz'
+                if compact['file']!=cp.name or compact['format']!='pure-leaf-forest-v1' or compact['source_sha256']!=info['sha256'] or digest(cp)!=compact['sha256']:raise ValueError('Compact RF 模型雜湊或來源不符')
+                b=CompactRF(cp,compact)
+                self.models[key]=b
+                return b
+            if key=='RF' and os.environ.get('SENSORMOTION_REQUIRE_COMPACT_RF')=='1':raise ValueError('缺少低記憶體 RF 模型，拒絕載入大型 RF')
             if info['file']!=path.name or digest(path)!=info['sha256']:raise ValueError('模型雜湊不符：'+name)
             b=joblib.load(path)
             # Stage 14 stores a Pipeline directly (verified below); accept its documented bundle format only.
@@ -74,15 +83,18 @@ class Predictor:
         q=dict(total_windows=total,valid_windows=len(ids),invalid_windows=total-len(ids),gap_windows=statuses.count('sensor_gap'),nonfinite_windows=statuses.count('nonfinite_features'),insufficient_windows=sum(s not in ('OK','sensor_gap','nonfinite_features') for s in statuses),valid_pct=round(100*len(ids)/total,1) if total else 0.,trim_sec=0,recording_duration_seconds=float(max(a[0][-1],b[0][-1])-origin),analysis_duration_seconds=float(max(0,span)),ready_delay_seconds=float(anchor-origin),grid_start_seconds=float(anchor),gravity_valid_windows=sum(np.isfinite(r[self.cols.index(G4[0])]) for r in rows),latest_window_valid=bool(ids and ids[-1]==total-1),status='OK' if ids else ('insufficient_data' if not total else 'no_valid_windows'))
         # JSON must contain native scalars, including counts.
         q['gravity_valid_windows']=int(q['gravity_valid_windows'])
+        feature_seconds=perf_counter()-start; model_seconds={}
         result=dict(mode=mode,quality=q,models={},status='ok' if ids else 'unavailable',message=None if ids else ('等待共同感測器就緒後的完整2秒資料' if not total else '目前沒有有效視窗（資料不足或中斷）'),motion=None)
         if ids:
             X=np.asarray(rows); latest=X[-1]; result['motion']={'latest_valid_window':ids[-1],'latest_window_valid':q['latest_window_valid'],'values':{k:float(latest[self.cols.index(k)]) if np.isfinite(latest[self.cols.index(k)]) else None for k in MOTION},'median_values':{k:float(np.median(X[np.isfinite(X[:,self.cols.index(k)]),self.cols.index(k)])) if np.isfinite(X[:,self.cols.index(k)]).any() else None for k in MOTION}}
             for key in keys:
+                model_start=perf_counter()
                 pred=cache.setdefault(key,[])
                 if len(pred)<len(ids):pred.extend(self.load(key).predict(X[len(pred):]).tolist())
+                model_seconds[key]=round(perf_counter()-model_start,4)
                 counts={k:pred.count(k) for k in LABELS}; tied={k for k in counts if counts[k]==max(counts.values())}; winner=next(x for x in reversed(pred) if x in tied)
                 result['models'][key]=dict(prediction=winner,label=LABELS[winner],latest_prediction=pred[-1] if q['latest_window_valid'] else None,vote_counts=counts,vote_ratios={k:c/len(pred) for k,c in counts.items()},tie=len(tied)>1,windows=[dict(window_index=i,start_offset_sec=float(anchor-origin+i),prediction=p) for i,p in zip(ids,pred)])
-        result['timings_seconds']={'total':round(perf_counter()-start,4)}
+        result['timings_seconds']={'total':round(perf_counter()-start,4),'features':round(feature_seconds,4),'models':model_seconds}
         return result
 
 def predict_frames(acc,gyro,gravity=None,mode='trip',session=None,model='all'):

@@ -168,5 +168,20 @@
     "SVM-H3": 5,
     "kNN-H4": 0
   },
-  "deployment_revision": "A1-G6-T0-T5-T0"
+  "deployment_revision": "A1-G6-T0-T5-T0",
+  "compact_rf": {
+    "file": "RF-H3.compact.npz",
+    "sha256": "559ea5a477e19e05d4c6f56a0558b8fe5b1d98f6a4486aa6ebc9554505c1795c",
+    "source_sha256": "95f6da59924b218a48996d9f5998b7768e4cc169ef8f39f2ae47c635985e303f",
+    "format": "pure-leaf-forest-v1",
+    "trees": 300,
+    "split_nodes": 2201246,
+    "leaf_nodes": 2201546,
+    "classes": [
+      "MRT",
+      "bus",
+      "car"
+    ],
+    "size_bytes": 17638296
+  }
 }

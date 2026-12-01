@@ -38,7 +38,7 @@ Thumbs.db
 /backend/models/a1_g6/*
 
 # 僅允許正式部署的 14c 模型及配套檔案
-!/backend/models/a1_g6/RF-H3.joblib
+!/backend/models/a1_g6/RF-H3.compact.npz
 !/backend/models/a1_g6/SVM-H3.joblib
 !/backend/models/a1_g6/kNN-H4.joblib
 !/backend/models/a1_g6/model_manifest.json

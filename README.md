@@ -54,3 +54,12 @@ RF 已從原本 zlib 壓縮的 132,017,685 bytes 無損轉為 XZ 壓縮的 103,0
 6. 觀察全三模型載入時記憶體與每次請求耗時，確認長行程時仍能更新。不要用投票比例當準確率。
 
 先前第15階段容器已完成模型載入30/30 smoke predictions、研究函式AST一致性、合成原始資料的共同網格與截止隔離、缺Gravity、資料中斷、平票規則測試。Chromium隔離DOM使用模擬事件與直接Python推論橋接，成功SVM→全部模型→停止後三模型與六指標，無JS錯誤。**環境缺少Flask且安裝未成功，3個Flask HTTP測試跳過；Chromium網路導覽遭環境限制，因此不宣稱實際HTTP或手機實測通過。** 尚待驗收實際瀏覽器感測器、CDN圖表、GPS、HTTP、網站延遲與部署資源。
+
+## Render 512 MB 低記憶體推論修補（14c）
+
+- RF-H3 的300棵原始樹轉換成 `backend/models/a1_g6/RF-H3.compact.npz`，保留所有分裂門檻、葉節點類別與 median imputer。不是重新訓練；SVM、kNN 與70項特徵皆不變。
+- `model_manifest.json` 新增 `compact_rf` 欄位，記錄精簡檔案及來源模型的 SHA-256。網站優先使用精簡 RF，不載入原本的 `.joblib`。原始 RF 可留在本機備份；不要從本機刪除。
+- ZIP 只索引檔案成員，逐感測器串流讀取、摘要後釋放，不再一次展開所有 CSV。瀏覽器 CSV 也使用檔案串流；JSON 與部分大型 CSV 仍可能占用大量記憶體。保留現有 API 與前端。
+- Render Start Command 維持 `gunicorn --chdir backend app:app --bind 0.0.0.0:$PORT --workers 1 --threads 1 --timeout 120`。建議 Environment 設 `SENSORMOTION_REQUIRE_COMPACT_RF=1`、`OPENBLAS_NUM_THREADS=1`、`OMP_NUM_THREADS=1`、`MKL_NUM_THREADS=1`。`/api/health` 顯示 `rf_backend: compact`。
+- 本機先執行 `python -m unittest discover -s tests -v` 再 `python backend/app.py`。既有 `install_models.py` 若重新匯入第14c原始模型包，會覆蓋 Manifest；要再執行 `python tools/export_compact_rf.py`（僅本機、有足夠RAM）重建精簡 RF，或重套本修補包。不要在 Render 512 MB 服務中進行轉換。
+- 性能參考及測試限制見 `docs/render_optimization_test_log.txt`。正式 Render 效能、實際手機與大檔案仍須實測。
