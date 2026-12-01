@@ -1,0 +1,172 @@
+{
+  "schema_version": "SensorMotion-A1-G6-v1",
+  "feature_order": [
+    "acc_mean",
+    "acc_std",
+    "acc_max",
+    "acc_min",
+    "acc_skew",
+    "acc_kurt",
+    "acc_zcr",
+    "acc_domf",
+    "acc_spec_ent",
+    "acc_p_low",
+    "acc_p_mid",
+    "acc_p_high",
+    "gyr_mean",
+    "gyr_std",
+    "gyr_max",
+    "gyr_min",
+    "gyr_skew",
+    "gyr_kurt",
+    "gyr_zcr",
+    "gyr_domf",
+    "gyr_spec_ent",
+    "gyr_p_low",
+    "gyr_p_mid",
+    "gyr_p_high",
+    "acc_mag_rate_mean_abs",
+    "acc_mag_rate_std",
+    "acc_mag_rate_p95",
+    "acc_mag_rate_max_abs",
+    "acc_vec_rate_mean_abs",
+    "acc_vec_rate_std",
+    "acc_vec_rate_p95",
+    "acc_vec_rate_max_abs",
+    "gyr_mag_rate_mean_abs",
+    "gyr_mag_rate_std",
+    "gyr_mag_rate_p95",
+    "gyr_mag_rate_max_abs",
+    "gyr_vec_rate_mean_abs",
+    "gyr_vec_rate_std",
+    "gyr_vec_rate_p95",
+    "gyr_vec_rate_max_abs",
+    "acc_robust_median",
+    "acc_robust_iqr",
+    "acc_robust_mad",
+    "acc_robust_p2p",
+    "gyr_robust_median",
+    "gyr_robust_iqr",
+    "gyr_robust_mad",
+    "gyr_robust_p2p",
+    "acc_vertical_mean",
+    "acc_vertical_std",
+    "acc_vertical_rms",
+    "acc_vertical_abs_p95",
+    "acc_vertical_p2p",
+    "acc_horizontal_mean",
+    "acc_horizontal_std",
+    "acc_horizontal_rms",
+    "acc_horizontal_abs_p95",
+    "acc_horizontal_p2p",
+    "acc_axis_abs_corr_xy",
+    "acc_axis_abs_corr_xz",
+    "acc_axis_abs_corr_yz",
+    "acc_axis_eig_ratio1",
+    "acc_axis_eig_ratio2",
+    "acc_axis_eig_ratio3",
+    "gyr_axis_abs_corr_xy",
+    "gyr_axis_abs_corr_xz",
+    "gyr_axis_abs_corr_yz",
+    "gyr_axis_eig_ratio1",
+    "gyr_axis_eig_ratio2",
+    "gyr_axis_eig_ratio3"
+  ],
+  "labels": [
+    "MRT",
+    "bus",
+    "car"
+  ],
+  "display_labels": {
+    "MRT": "捷運",
+    "bus": "公車",
+    "car": "汽車"
+  },
+  "window_sec": 2,
+  "stride_sec": 1,
+  "resample_hz": 50,
+  "samples_per_window": 100,
+  "trim_sec": 0,
+  "max_interpolation_gap_sec": 0.5,
+  "required_sensors": [
+    "Accelerometer",
+    "Gyroscope"
+  ],
+  "optional_sensors": [
+    "Gravity"
+  ],
+  "gravity_features": [
+    "acc_vertical_mean",
+    "acc_vertical_std",
+    "acc_vertical_rms",
+    "acc_vertical_abs_p95",
+    "acc_vertical_p2p",
+    "acc_horizontal_mean",
+    "acc_horizontal_std",
+    "acc_horizontal_rms",
+    "acc_horizontal_abs_p95",
+    "acc_horizontal_p2p"
+  ],
+  "gravity_missing": "All ten direction features NaN; fitted median imputer, no zero filling",
+  "alignment": "A1: same grid for all sensors, starts at later first required sample; clip raw to actual window deadline; no extrapolation; reject gaps >0.5s",
+  "magnitude": "Interpolate raw vector magnitude and each axis separately (not norm of interpolated axes)",
+  "frequency": "Welch centered magnitude, fs=50,nperseg=100; spectral bins normalized by sum+1e-12; entropy unnormalized by bin count",
+  "initialization": "A2: wait for both required streams to have a sample; collect 2 seconds thereafter; count extra latency; A2 cumulative validation not available",
+  "vote": "S1 cumulative valid-window majority; ties resolved by latest valid prediction among tied classes; reset on a new session",
+  "source_feature_sha256": "da046455209578a1b52aee30681aa814da48d0bbae3d400d24937f250b2fdb2c",
+  "reference_stage": "14b selected T0/T5 LORO; exploratory selection; final refit has no independent test score",
+  "versions": {
+    "sklearn": "1.8.0",
+    "numpy": "2.3.5",
+    "pandas": "2.2.3",
+    "scipy": "1.17.0"
+  },
+  "python": "3.11.9",
+  "joblib": "1.5.3",
+  "models": {
+    "RF-H3": {
+      "file": "RF-H3.joblib",
+      "sha256": "95f6da59924b218a48996d9f5998b7768e4cc169ef8f39f2ae47c635985e303f",
+      "classes": [
+        "MRT",
+        "bus",
+        "car"
+      ],
+      "fit_windows": 55909,
+      "training_trim_sec": 0,
+      "size_bytes": 103051196,
+      "storage_compression": "xz (LZMA2 preset 6)",
+      "original_file_sha256": "388fdd1bb26b59796c5e8a59999096faabd6998327f56adcc93630fe916dd651",
+      "serialized_payload_sha256": "6c201291eb3fb7483a5ff2465740ca5fb08231f4304399b40a6526beb8bb1095"
+    },
+    "SVM-H3": {
+      "file": "SVM-H3.joblib",
+      "sha256": "7a17f110219e61ddb12de93bb3fbc318c2d2d9979752cf3da8f365dc06195f94",
+      "classes": [
+        "MRT",
+        "bus",
+        "car"
+      ],
+      "fit_windows": 8000,
+      "training_trim_sec": 5
+    },
+    "kNN-H4": {
+      "file": "kNN-H4.joblib",
+      "sha256": "bb1f0c1982754a41eaf0fe372bd0b7afc70975c7b0ac817ede8dd37ac5172c65",
+      "classes": [
+        "MRT",
+        "bus",
+        "car"
+      ],
+      "fit_windows": 8000,
+      "training_trim_sec": 0
+    }
+  },
+  "complete": true,
+  "training_trim_sec_by_model": {
+    "RF-H3": 0,
+    "SVM-H3": 5,
+    "kNN-H4": 0
+  },
+  "deployment_revision": "A1-G6-T0-T5-T0"
+}

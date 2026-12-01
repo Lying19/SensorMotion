@@ -1,0 +1,38 @@
+{
+  "RF-H3": [
+    "MRT",
+    "MRT",
+    "MRT",
+    "bus",
+    "bus",
+    "bus",
+    "car",
+    "car",
+    "car",
+    "MRT"
+  ],
+  "SVM-H3": [
+    "MRT",
+    "MRT",
+    "MRT",
+    "bus",
+    "car",
+    "MRT",
+    "car",
+    "car",
+    "car",
+    "MRT"
+  ],
+  "kNN-H4": [
+    "car",
+    "bus",
+    "MRT",
+    "car",
+    "car",
+    "car",
+    "car",
+    "car",
+    "car",
+    "MRT"
+  ]
+}

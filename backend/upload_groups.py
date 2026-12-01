@@ -3,6 +3,7 @@ import io
 import zipfile
 from pathlib import PurePosixPath
 from data_loader import SENSORS, MAX_ZIP_TOTAL
+from browser_csv import is_browser_csv
 
 def pack(items):
     out = io.BytesIO()
@@ -42,7 +43,8 @@ def group_uploads(files):
                 raise ValueError('CSV 檔名重複；不同行程請分別壓成 ZIP')
             if len(raw)>50*1024*1024:
                 raise ValueError('單一 CSV 超過 50 MB')
-            csvs[name] = raw
+            if is_browser_csv(raw):groups.append((name,'recording.zip',{name:raw}))
+            else:csvs[name] = raw
         elif ext == '.json':
             groups.append((name,name,raw))
         else:

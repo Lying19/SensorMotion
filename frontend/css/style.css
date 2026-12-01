@@ -34,3 +34,6 @@
 /* Prediction headline */
 .prediction-card h3.prediction-result{font-size:28px;line-height:1.3;font-weight:800;margin:18px 0 10px;overflow-wrap:anywhere}
 .prediction-card .prediction-confidence{font-size:16px;font-weight:600;margin:8px 0 16px}
+
+/* v0.9: preserve original colors and cards, add movement indicators */
+.motion-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;margin:12px 0 20px}.motion-metric{padding:14px;border:1px solid #e1e8f3;border-radius:12px;background:#f8faff;display:flex;flex-direction:column;gap:6px}.motion-metric span{font-size:.85rem;color:#64748b}.motion-metric strong{font-variant-numeric:tabular-nums;color:#243c73}.vehicle-icon{font-size:2.5rem;line-height:1.3;text-align:center}.vehicle-enter{animation:vehicle-arrive .55s ease-out both}@keyframes vehicle-arrive{from{transform:translateX(-32px);opacity:0}to{transform:translateX(0);opacity:1}}@media(prefers-reduced-motion:reduce){.vehicle-enter{animation:none}}

@@ -31,3 +31,23 @@ SensorMotion_live_*.csv
 *.log
 .DS_Store
 Thumbs.db
+
+# 本機備份、暫存與其他模型（不提交）
+/backend/models/*
+!/backend/models/a1_g6/
+/backend/models/a1_g6/*
+
+# 僅允許正式部署的 14c 模型及配套檔案
+!/backend/models/a1_g6/RF-H3.joblib
+!/backend/models/a1_g6/SVM-H3.joblib
+!/backend/models/a1_g6/kNN-H4.joblib
+!/backend/models/a1_g6/model_manifest.json
+!/backend/models/a1_g6/smoke_features.csv
+!/backend/models/a1_g6/smoke_expected.json
+!/backend/models/a1_g6/README.txt
+
+# 其他本機環境與模型備份
+*.joblib.bak
+*.joblib.tmp
+*.tmp
+/.idea/

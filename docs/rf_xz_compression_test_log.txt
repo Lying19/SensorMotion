@@ -1,0 +1,31 @@
+Original RF file: 132017685 bytes (zlib)
+New RF file: 103051196 bytes (XZ, LZMA2 preset 6, 4 threads)
+Original serialized payload SHA-256: 6c201291eb3fb7483a5ff2465740ca5fb08231f4304399b40a6526beb8bb1095
+New serialized payload SHA-256: identical (checked with xz -dc | sha256sum)
+Model manifest hashes: all 3 verified
+Python 3.13.5, original training serialization preserved from Python 3.11.9
+
+test_no_label_api (test_no_truth_ui.NoTruthUI.test_no_label_api) ... ok
+test_no_label_controls (test_no_truth_ui.NoTruthUI.test_no_label_controls) ... ok
+test_feature_count_and_values (test_preprocessing.PreprocessingTests.test_feature_count_and_values) ... ok
+test_gap_flagging (test_preprocessing.PreprocessingTests.test_gap_flagging) ... ok
+test_per_trip_normalization (test_preprocessing.PreprocessingTests.test_per_trip_normalization) ... ok
+test_resampling_and_trim (test_preprocessing.PreprocessingTests.test_resampling_and_trim) ... ok
+test_sampling_and_windows (test_preprocessing.PreprocessingTests.test_sampling_and_windows) ... ok
+test_sensor_grid_offset_diagnostic (test_preprocessing.PreprocessingTests.test_sensor_grid_offset_diagnostic) ... ok
+test01_source_exact (test_stage15.Stage15.test01_source_exact) ... ok
+test02_model_smoke (test_stage15.Stage15.test02_model_smoke) ... ok
+test03_strict_and_ready (test_stage15.Stage15.test03_strict_and_ready) ... ok
+test04_missing_gravity (test_stage15.Stage15.test04_missing_gravity) ... ok
+test05_gap_and_short (test_stage15.Stage15.test05_gap_and_short) ... ok
+test06_live_cache_switch_trip (test_stage15.Stage15.test06_live_cache_switch_trip) ... skipped 'Flask not installed'
+test07_upload_zip_without_truth (test_stage15.Stage15.test07_upload_zip_without_truth) ... skipped 'Flask not installed'
+test08_browser_csv (test_stage15.Stage15.test08_browser_csv) ... skipped 'Flask not installed'
+test09_tie_rule (test_stage15.Stage15.test09_tie_rule) ... ok
+
+----------------------------------------------------------------------
+Ran 17 tests in 7.382s
+
+OK (skipped=3)
+
+DIAGNOSTIC: current accel/gyro resampling grids can differ by 0.01 seconds
