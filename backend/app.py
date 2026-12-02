@@ -88,17 +88,32 @@ def live_predict():
         app.logger.exception('Live inference failed')
         return jsonify(error='模型推論失敗，請查看伺服器紀錄'),500
 
+@app.post('/api/live/delta')
+def live_delta():
+    from live_delta import predict_delta, ResyncRequired
+    try:
+        data=request.get_json(silent=True)
+        if not isinstance(data,dict):raise ValueError('需要 JSON 物件')
+        return jsonify(predict_delta(data))
+    except ResyncRequired as exc:
+        return jsonify(error=str(exc),reset_required=True),409
+    except (ValueError,TypeError,KeyError) as exc:
+        return jsonify(error=str(exc)),400
+    except Exception:
+        app.logger.exception('Delta inference failed')
+        return jsonify(error='模型推論失敗，請查看伺服器紀錄'),500
+
 @app.get('/api/health')
 def health():
     # No eager model load, avoids allocating RF for health probes.
-    from inference import MODEL_DIR, MODELS
+    from inference import MODEL_DIR, MODELS, GRID_POLICY
     import json
     compact=(MODEL_DIR/'RF-H3.compact.npz').is_file()
     try:compact_expected=bool(json.loads((MODEL_DIR/'model_manifest.json').read_text(encoding='utf-8-sig')).get('compact_rf'))
     except (OSError,ValueError):compact_expected=False
     present={k:(MODEL_DIR/(v+'.joblib')).is_file() for k,v in MODELS.items()}
     if compact_expected or os.environ.get('SENSORMOTION_REQUIRE_COMPACT_RF')=='1':present['RF']=compact and compact_expected
-    return jsonify(status='ok',schema='SensorMotion-A1-G6-v1',window_sec=2,stride_sec=1,models_present=present,rf_backend='compact' if compact_expected else 'joblib')
+    return jsonify(status='ok',version='0.9.1',live_transport='delta-v1',target_sensor_hz=60,schema='SensorMotion-A1-G6-v1',grid_policy=GRID_POLICY,window_sec=2,stride_sec=1,models_present=present,rf_backend='compact' if compact_expected else 'joblib')
 
 @app.errorhandler(RequestEntityTooLarge)
 def too_large(_):

@@ -11,7 +11,7 @@ let trips=[];
 function setFiles(files){if(!files.length)return;const dt=new DataTransfer();for(const file of files){if(!/\.(zip|csv|json)$/i.test(file.name)){setMessage('只支援 ZIP、CSV、JSON。',true);return;}dt.items.add(file)}fileInput.files=dt.files;$('fileName').textContent=[...files].map(f=>f.name).join('、');uploadButton.disabled=false;setMessage('')}
 fileInput.addEventListener('change',()=>setFiles([...fileInput.files]));['dragenter','dragover'].forEach(t=>dropzone.addEventListener(t,e=>{e.preventDefault();dropzone.classList.add('dragging')}));['dragleave','drop'].forEach(t=>dropzone.addEventListener(t,e=>{e.preventDefault();dropzone.classList.remove('dragging')}));dropzone.addEventListener('drop',e=>setFiles([...e.dataTransfer.files]));
 const LABELS={mrt:'捷運',bus:'公車',car:'汽車／計程車'};
-function selectTrip(){const data=trips[Number($('tripSelect').value)];if(!data)return;datasets=data.datasets||{};latestInference=data.inference||null;$('tripLabel').textContent=data.name;renderPredictionRows();renderTimeline();$('sensorSelect').replaceChildren();for(const sensor of SENSOR_ORDER){const opt=document.createElement('option');opt.value=sensor;opt.textContent=sensor+(datasets[sensor]?'':'（未提供）');$('sensorSelect').appendChild(opt)}$('sensorSelect').value=data.sensors?.find(s=>s==='Accelerometer')||data.sensors?.[0]||'Accelerometer';$('results').hidden=!!data.error;$('sensorEmpty').hidden=!data.error;$('uploadSummaryText').textContent=data.error||`成功讀取 ${data.sensors.length} 種資料：${data.sensors.join('、')}。原始行程總時長：${formatDuration(recordingDuration())}。${Object.keys(data.skipped||{}).length?'略過：'+Object.keys(data.skipped).join('、'):''}`;renderCheckboxes();}
+function selectTrip(){const data=trips[Number($('tripSelect').value)];if(!data)return;datasets=data.datasets||{};latestInference=data.inference||null;resetPredictionTimeline($('predictionRows'));$('tripLabel').textContent=data.name;renderPredictionRows();renderTimeline();$('sensorSelect').replaceChildren();for(const sensor of SENSOR_ORDER){const opt=document.createElement('option');opt.value=sensor;opt.textContent=sensor+(datasets[sensor]?'':'（未提供）');$('sensorSelect').appendChild(opt)}$('sensorSelect').value=data.sensors?.find(s=>s==='Accelerometer')||data.sensors?.[0]||'Accelerometer';$('results').hidden=!!data.error;$('sensorEmpty').hidden=!data.error;$('uploadSummaryText').textContent=data.error||`成功讀取 ${data.sensors.length} 種資料：${data.sensors.join('、')}。原始行程總時長：${formatDuration(recordingDuration())}。${Object.keys(data.skipped||{}).length?'略過：'+Object.keys(data.skipped).join('、'):''}`;renderCheckboxes();}
 $('tripSelect').addEventListener('change',selectTrip);
 uploadButton.addEventListener('click',async()=>{if(!fileInput.files.length)return;uploadButton.disabled=true;uploadButton.textContent='分析中…';setMessage('正在解析檔案…');try{const form=new FormData();for(const file of fileInput.files)form.append('file',file);const res=await fetch('/api/upload',{method:'POST',body:form});const data=await res.json();if(!res.ok)throw new Error(data.error||'上傳失敗');trips=data.trips;$('tripSelect').replaceChildren();trips.forEach((t,i)=>{const opt=document.createElement('option');opt.value=i;opt.textContent=t.name+(t.error?'（讀取失敗）':'');$('tripSelect').append(opt)});$('uploadSummary').hidden=false;selectTrip();const ok=trips.filter(t=>!t.error).length;const failed=trips.length-ok;setMessage(`成功讀取 ${ok} 趟行程。${failed?` ${failed} 趟讀取失敗。`:''}`,ok===0)}catch(e){setMessage(e.message,true)}finally{uploadButton.disabled=false;uploadButton.textContent='讀取資料'}});
 $('goSensors').addEventListener('click',()=>location.hash='#sensors');$('sensorSelect').addEventListener('change',renderSensors);$('timeRange').addEventListener('change',renderSensors);$('sensorMode').addEventListener('change',()=>{$('singleSensorWrap').hidden=$('sensorMode').value==='multi';$('sensorCheckboxes').hidden=$('sensorMode').value!=='multi';renderSensors()});
@@ -33,10 +33,22 @@ const RESULT_COLORS={mrt:'#526dd2',bus:'#319b79',car:'#d99042',unknown:'#dce1ea'
 function resultEl(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;}
 function formatDuration(seconds){if(seconds==null||!Number.isFinite(Number(seconds)))return "—";const n=Math.max(0,Math.round(Number(seconds))),h=Math.floor(n/3600),m=Math.floor(n%3600/60);return (h?h+"小時":"")+(m||h?m+"分":"")+(n%60)+"秒";}
 function recordingDuration(){const values=Object.values(datasets).map(d=>d.duration_seconds).filter(v=>typeof v==="number"&&Number.isFinite(v));return values.length?Math.max(...values):null;}
+const predictionTimelines=new WeakMap();
+function resetPredictionTimeline(host){predictionTimelines.delete(host);}
+function predictionStrip(host,name,m,q){
+  let state=predictionTimelines.get(host);if(!state){state=new Map();predictionTimelines.set(host,state);}
+  let item=state.get(name);if(!item){item={strip:resultEl('div','timeline-strip'),values:[]};state.set(name,item);}
+  const strip=item.strip,old=item.values,offset=item.offset??0,follow=item.follow??true;
+  const bins=new Map(m.windows.map(w=>[w.window_index,String(w.prediction).toLowerCase()])),frag=document.createDocumentFragment();
+  if(old.length>q.total_windows){strip.replaceChildren();old.length=0;}
+  for(let i=0;i<q.total_windows;i++){const k=bins.get(i)||'unknown';let cell=strip.children[i];if(!cell){cell=resultEl('span','timeline-cell');if(i%5===0)cell.dataset.tick=i+'s';frag.append(cell);}if(old[i]!==k||i>=old.length){cell.style.background=RESULT_COLORS[k]||RESULT_COLORS.unknown;cell.title=`${i}秒起：${LABELS[k]||'無有效視窗'}`;}old[i]=k;}
+  strip.append(frag);requestAnimationFrame(()=>{if(strip.isConnected)strip.scrollLeft=follow?strip.scrollWidth:offset;});return strip;
+}
 function renderModelCards(host,inf){
+  const prior=predictionTimelines.get(host);if(prior)for(const item of prior.values()){item.offset=item.strip.scrollLeft;item.follow=item.strip.scrollWidth-item.strip.clientWidth-item.offset<30;}
   host.replaceChildren();
   const q=inf?.quality;
-  if(q)host.append(resultEl('div','panel pad prediction-quality',`原始感測器時長 ${formatDuration(q.recording_duration_seconds)}｜共同網格分析時長 ${formatDuration(q.analysis_duration_seconds)}｜有效視窗 ${q.valid_windows}/${q.total_windows}（${q.valid_pct}%）｜間隔異常 ${q.gap_windows}｜無效特徵 ${q.nonfinite_windows}｜不足視窗 ${q.insufficient_windows??0}｜重力有效 ${q.gravity_valid_windows??0}/${q.valid_windows}${q.latest_window_valid?'':'｜最新視窗無效，顯示歷史累積結果'}`));
+  if(q)host.append(resultEl('div','panel pad prediction-quality',`原始感測器時長 ${formatDuration(q.recording_duration_seconds)}｜共同網格分析時長 ${formatDuration(q.analysis_duration_seconds)}｜有效視窗 ${q.valid_windows}/${q.total_windows}（${q.valid_pct}%）｜間隔異常 ${q.gap_windows}｜無效特徵 ${q.nonfinite_windows}｜不足視窗 ${q.insufficient_windows??0}｜重力有效 ${q.gravity_valid_windows??0}/${q.valid_windows}${q.latest_window_valid?'':'｜最近已完成視窗無效，顯示歷史累積結果'}`));
   if(inf?.status!=='ok'){host.append(resultEl('div','panel pad prediction-quality',inf?.message||'等待有效資料'));return;}
   for(const name of ['SVM','RF','kNN']){
     const m=inf.models[name];if(!m)continue;
@@ -53,8 +65,8 @@ function renderModelCards(host,inf){
       const k=key.toLowerCase(),row=resultEl('div','prediction-bar'),track=resultEl('div','prediction-track'),fill=resultEl('div','prediction-fill');fill.style.width=`${p*100}%`;fill.style.background=RESULT_COLORS[k];track.append(fill);row.append(resultEl('span','',LABELS[k]),track,resultEl('span','prediction-percent',`${m.vote_counts[key]}票 ${(p*100).toFixed(1)}%`));card.append(row);
     }
     card.append(resultEl('h3','','2秒視窗時間軸（每1秒起始）'));
-    const strip=resultEl('div','timeline-strip'),bins=new Map(m.windows.map(w=>[w.window_index,w.prediction]));
-    const step=Math.max(1,Math.ceil(q.total_windows/240));for(let i=0;i<q.total_windows;i+=step){const k=bins.get(i)?.toLowerCase(),cell=resultEl('span');cell.style.background=RESULT_COLORS[k]||RESULT_COLORS.unknown;cell.title=`${(q.ready_delay_seconds||0)+i}秒起：${LABELS[k]||'無有效視窗'}`;strip.append(cell);}card.append(strip);if(step>1)card.append(resultEl('p','note',`時間軸抽樣，每${step}秒顯示一格。`));
+    card.append(predictionStrip(host,name,m,q));card.append(resultEl('p','note','每1秒一格 · 左右滑動查看完整歷程 · 灰色＝無有效視窗；刻度從共同網格開始。'));
+    const legend=resultEl('div','prediction-legend');for(const k of ['mrt','bus','car','unknown']){const label=resultEl('span'),dot=resultEl('i');dot.style.background=RESULT_COLORS[k];label.append(dot,document.createTextNode(LABELS[k]||'無有效視窗'));legend.append(label);}card.append(legend);
   }
 }
 function renderPredictionRows(){

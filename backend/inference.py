@@ -11,6 +11,7 @@ import numpy as np
 import pandas as pd
 import scipy, sklearn, joblib
 from features_a1 import FIELDS,G4,replay,prep
+from deployment_grid import fixed_slot, GRID_POLICY
 from compact_rf import CompactRF
 
 MODEL_DIR=Path(os.environ.get('SENSORMOTION_MODEL_DIR',Path(__file__).resolve().parent/'models'/'a1_g6'))
@@ -74,13 +75,14 @@ class Predictor:
         if total>MAX_SLOTS:raise ValueError('單次辨識上限為 2 小時，請分段錄製。')
         rows=cache.setdefault('rows',[]); ids=cache.setdefault('ids',[]); statuses=cache.setdefault('statuses',[])
         for i in range(len(statuses),total):
-            z,st,_,_,_=replay(a,b,v,origin,prep,True) if i==0 else replay(a,b,v,anchor+i,prep)
+            z,st,cutoff=fixed_slot(a,b,v,anchor,i)
+            if cutoff is not None:cache["last_input_cutoff"]=cutoff
             if st=='OK':
                 x=np.array([z[k] for k in self.cols],float)
                 if np.isinf(x).any() or not np.isfinite(x[[k not in G4 for k in self.cols]]).all():st='nonfinite_features'
                 else:rows.append(x);ids.append(i)
             statuses.append(st)
-        q=dict(total_windows=total,valid_windows=len(ids),invalid_windows=total-len(ids),gap_windows=statuses.count('sensor_gap'),nonfinite_windows=statuses.count('nonfinite_features'),insufficient_windows=sum(s not in ('OK','sensor_gap','nonfinite_features') for s in statuses),valid_pct=round(100*len(ids)/total,1) if total else 0.,trim_sec=0,recording_duration_seconds=float(max(a[0][-1],b[0][-1])-origin),analysis_duration_seconds=float(max(0,span)),ready_delay_seconds=float(anchor-origin),grid_start_seconds=float(anchor),gravity_valid_windows=sum(np.isfinite(r[self.cols.index(G4[0])]) for r in rows),latest_window_valid=bool(ids and ids[-1]==total-1),status='OK' if ids else ('insufficient_data' if not total else 'no_valid_windows'))
+        q=dict(grid_policy=GRID_POLICY,total_windows=total,valid_windows=len(ids),invalid_windows=total-len(ids),gap_windows=statuses.count('sensor_gap'),nonfinite_windows=statuses.count('nonfinite_features'),insufficient_windows=sum(s not in ('OK','sensor_gap','nonfinite_features') for s in statuses),valid_pct=round(100*len(ids)/total,1) if total else 0.,trim_sec=0,recording_duration_seconds=float(max(a[0][-1],b[0][-1])-origin),analysis_duration_seconds=float(max(0,span)),ready_delay_seconds=float(anchor-origin),grid_start_seconds=float(anchor),gravity_valid_windows=sum(np.isfinite(r[self.cols.index(G4[0])]) for r in rows),latest_window_valid=bool(ids and ids[-1]==total-1),status='OK' if ids else ('insufficient_data' if not total else 'no_valid_windows'))
         # JSON must contain native scalars, including counts.
         q['gravity_valid_windows']=int(q['gravity_valid_windows'])
         feature_seconds=perf_counter()-start; model_seconds={}
@@ -114,7 +116,7 @@ def predict_frames(acc,gyro,gravity=None,mode='trip',session=None,model='all'):
             cache=_live_cache[2]
             oldv=_live_cache[1][2]
             if v is not None and oldv is not None and len(v[0])>len(oldv[0]) and cache.get("statuses"):
-                last_deadline=max(a[0][0],b[0][0])+len(cache["statuses"])+1
+                last_deadline=cache.get("last_input_cutoff",max(a[0][0],b[0][0])+len(cache["statuses"])+1)
                 if v[0][len(oldv[0])]<=last_deadline:cache={}
         _live_cache=None
         result=_engine.predict(a,b,v,mode,model,cache)

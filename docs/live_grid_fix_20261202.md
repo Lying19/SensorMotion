@@ -1,0 +1,7 @@
+# Fixed common grid deployment correction (2026-12-02)
+Apply over the 14c Render optimization version. No model or manifest changes.
+- Use fixed A1 grid anchor=max(first accel, first gyro), 50 Hz, 100 samples, 1s stride. Wait until both received streams cover the nominal slot end. Interpolate using observed bracketing points (including before the nominal start and a received point after the end if needed). Never extrapolate. Preserve 0.5s gap rejection and optional gravity handling. The strict research replay in features_a1.py is unchanged.
+- Research cutoff-based success rates are not measurements of the revised online policy; additional independent validation is required. The browser timestamp is an event callback timestamp, not a verified hardware sampling timestamp. Interpolation cannot restore missing physical observations.
+- Regression on two user CSV recordings (raw data not included): 143 slots 49 -> 138 valid (5 sensor-gap slots); 192 slots 64 -> 192 valid. Both reproduced full training grid feature results and cached-prefix/full-trip prediction parity. No true labels were supplied; not an accuracy test.
+- New health field: grid_policy=fixed-a1-observed-brackets-v1. Existing compact RF format retained.
+- Local tests: 24 total, 21 passed, 3 skipped (Flask absent in this environment). Run `python -m unittest discover -s tests -v` locally, then reupload same two CSVs and retest phone.

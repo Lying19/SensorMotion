@@ -1,65 +1,44 @@
-# SensorMotion v0.9.0 — 第15階段網站整合
+# SensorMotion v0.9.1
 
-保留原有首頁、檔案辨識、辨識結果比較、即時感測器、感測器分析與原配色。無 Activity、研究結果頁、真實交通工具輸入欄位。整合第13、14c階段的 A1/G6 模型、A2 啟動就緒與 S1 累積多數決。新版本與研究腳本分開，不覆蓋歷史輸出。
+手機交通工具辨識研究平台。RF H3 T0、SVM H3 T5、kNN H4 T0（原14c模型），2秒視窗、每秒一窗、50 Hz共同網格、70項G6特徵、S1累積多數決。僅SVM訓練頭尾各裁5秒；網站不裁切。RF為保留300棵樹的精簡推論格式，不重新訓練模型。
 
-## Windows / VS Code 啟動
+## 啟動與更新
 
-完整版本已附你本機第14c階段模型，不必重新訓練。若使用輕量程式碼版，先在專案根目錄執行：
-
-```powershell
-python install_models.py "C:\path\to\14c_update_final_models.zip"
-```
-
-使用原本 Python 3.11.9 `transport_env`；若無環境，可建立：
+Python 3.11.9，使用既有 transport_env。從網站根目錄執行：
 
 ```powershell
-py -3.11 -m venv transport_env
-.\transport_env\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 python -m unittest discover -s tests -v
 python backend/app.py
 ```
 
-開啟 `http://127.0.0.1:5000`。`/api/health` 只檢查模型檔是否存在，不代表模型已驗證載入。Smoke Test 會查驗模型 SHA-256 與預測輸出。**不要載入外來不可信的 joblib**。
+預期28項 Python 測試通過（需 Flask 才能執行全部HTTP測試）。可選 Node.js 測試：`node tests/live_frontend_mock.cjs`（模擬感測器與回應，不是實機）。本機網址 http://127.0.0.1:5000；手機須 HTTPS。完整包已包含精簡 RF、SVM、kNN、Manifest 與 smoke fixtures，不必重新訓練或執行 install_models.py。後者匯入原14c大型RF包會覆寫精簡Manifest，若確實需重建，請在足夠RAM的本機執行 tools/export_compact_rf.py，不要在 Render 上轉換。
 
-### 手機使用
+修補包是覆蓋目前已套用 Render 最佳化與固定共同網格修正的 v0.9.0。若不確定是否完整，使用新版完整包；不要覆蓋原始研究資料、outputs、.git、虛擬環境。舊版 test_v063.py 若仍在 tests/ 內，移到 tests/legacy 並改副檔名 .txt，避免自動執行過期測試。
 
-手機瀏覽器必須透過 HTTPS（例如既有 cloudflared 隧道）；電腦的 localhost 不等於手機的 localhost。保持頁面前景，允許動作感測器。錄製前會告知線性加速度、角速度及衍生重力向量傳至伺服器；停止後可下載 CSV，再上傳分析。頁面離開前景時自動停止。先用 SVM 測試，再切換全部比較。
+## v0.9.1 即時錄製
 
-## 辨識規格
+- 自動模式優先啟動 LinearAccelerationSensor、Gyroscope，選用 GravitySensor。要求60 Hz、device frame；實際頻率與精度由硬體及瀏覽器決定。Generic Sensor 不支援、必要感測器初始化失敗或3秒未取得必要讀數時，使用 DeviceMotionEvent 備援並重置未就緒資料。已就緒後必要感測器故障則停止，避免混合兩種來源。可在開始前手動選相容模式，方便配對測試。備援本身最多10秒初始化等待。
+- 各感測器獨立時間戳（毫秒轉秒，盡量使用感測器/事件時間戳；不合理時間戳改用接收時間並計數；開始前的舊讀數不使用）。重複或倒退時間戳不傳入模型。Generic gyro 已是 rad/s；DeviceMotion rotationRate beta/gamma/alpha 對應 XYZ 並從 deg/s 轉 rad/s。GravitySensor 若不支援或失敗，重力特徵交由原模型填補；DeviceMotion 的重力是總加速度減線性加速度。不同API與Sensor Logger的方向、符號、濾波、數值精度仍需實機配對校驗；不能用含重力加速度替代線性加速度。
+- 固定共同網格 `fixed-a1-observed-brackets-v1`，每窗100點；只有必要感測器的已觀測時間均達到2秒截止才分析。待邊界資料抵達，不外插，>0.5秒插值間隔仍拒絕。等待中的視窗不加入已完成視窗分母；歷史有效視窗可能因遲到的可選Gravity樣本重新計算。停止時未滿2秒的尾窗不計入。這是部署規則，並非原第13階段嚴格截止回放實驗。
+- 每秒一窗；前端100ms檢查有無新完成窗、圖表最多每秒更新一次且只繪最近20秒。每格代表共同網格起始後一秒，灰色僅表示已完成但無有效預測的視窗，完整水平滑動，不抽樣。保留全三模型與運動平穩性指標、交通工具動畫、檔案分析與GPS頁面，不要求真實交通工具標籤。
+- `/api/live/delta` 使用 session、base索引及reset快照重傳協定，伺服器確認各流筆數後才更新客戶端索引。伺服器重啟、另一錄製占用快取、逾時等情況可自動重傳快照。舊 `/api/live/predict` 保留。伺服器每程序只有一個增量會話快取；錄製結束清除；閒置超過5分鐘於下次增量請求清除，非主動定時刪除。多人同時使用可能頻繁重同步，不保證高併發效能；原始資料不由此程式寫入磁碟。錄製前告知會傳送動作感測資料。前端每流180,000筆上限，原始CSV可下載；Generic三流獨立記錄，CSV允許部分欄位空白，同一時間戳不同感測器的資料由讀取器分流處理。事件列數不等於單一感測器取樣率。避免駕駛時操作手機。
+- 顯示每流最近5秒實際頻率、間隔中位數及P95、0.1 m/s²刻度比例（最多前30,000個軸值）、時間戳異常計數；這些不是硬體校準或精度保證。取樣品質與有效窗比例不同於辨識準確率。
 
-- RF H3、SVM H3、kNN H4：採用本機第14c階段選定的 Pipeline（RF T0、SVM T5、kNN T0；僅 SVM 訓練時頭尾各裁5秒）（70項 G6，Median imputer；SVM/kNN PowerTransformer），不再額外標準化。以 model_manifest.json 定義特徵順序。模型延遲載入，RF/分類器執行緒限制為1。
-- A1 共同時間網格、50 Hz、每窗100點、2秒、每1秒更新、無裁切。使用第13階段 replay 函式；單次視窗僅使用其截止前資料，不外插，跨越>0.5秒插值中斷的視窗拒絕。
-- A2 首窗：以最早必要感測器事件為起點，等兩種必要感測器皆有資料，再計時2秒。網站另顯示按下開始後就緒時間與請求耗時。10秒未就緒停止；必要感測器3秒無新資料提示結果過時。A2後持續累積的整體成功率尚未另行驗證。這不是按下開始後保證2秒回傳結果。
-- S1：有效視窗累積投票，平手取平手類別中最近一次有效預測。投票一致比例不是信心機率或泛化準確率。無效最新視窗時標示舊結果；停止後使用相同因果視窗規則，不重新改寫歷史結果。上傳檔案同樣以 A2 首窗 + 後續嚴格截止回放進行完整行程分析，與研究第13階段的全行程共同網格（整段插值）評估不同。
-- 線性加速度 `DeviceMotionEvent.acceleration`（m/s²），角速度 `rotationRate` beta/gamma/alpha 對應 X/Y/Z，deg/s→rad/s。含重力加速度不可直接代替線性加速度。瀏覽器 Gravity 是 `accelerationIncludingGravity - acceleration` 的衍生向量，方向/符號/單位需與 Sensor Logger 實機校準；不可將衍生重力視為已驗證同源感測器。缺失/不完整重力視窗以十項 NaN 送入模型內 median imputer。畫面運動指標不以填補值當量測值。網站原始事件頻率不一定達50 Hz，插值不會創造新的物理訊號。
-- 六項運動指標：加速度 IQR、向量變化率 P95、垂直中心化 RMS、水平 RMS、角速度中位數、角速度向量變化率 P95；即時畫面顯示最新有效視窗，完整行程畫面顯示各有效視窗中位數。預期單位 m/s²、m/s³、rad/s、rad/s²，原始上傳資料的單位須自行確認。非駕駛技術或舒適度評分。
-- 檔案上傳不需提供真實標籤，原本11類資料分析/GPS圖與三模型比較保留。Plotly/Leaflet CDN及地圖需網路。JSON/ZIP/CSV 視訊號欄位完整性決定是否可辨識。上傳100 MB，ZIP解壓限制240 MB；瀏覽器最多180,000事件，後端最多2小時視窗。原始資料不落地，但單一行程快取可能在程序記憶體中保留到下次請求；即時請求重傳累積快照，長時間及多人高併發尚未優化。
+## Render
 
-## 模型驗證與部署
+Start Command:
 
-研究階段14b所選定的 RF T0、SVM T5、kNN T0 全部視窗 Accuracy 分別為71.63%、66.85%、62.57%；完整行程 Accuracy 為71.01%、84.02%、80.47%。A2首窗成功率56.21%、51.48%、54.44%；A1最初30秒成功率67.46%、80.47%、78.70%。裁切選擇屬探索性，尚未納入T30比較。網站辨識資料仍全部不裁切。這些是歷史交叉驗證結果，不是本網站實測或最終全資料模型的獨立驗證。A1的累積30秒研究成果不可直接當作A2網站效能。
+```bash
+gunicorn --chdir backend app:app --bind 0.0.0.0:$PORT --workers 1 --threads 1 --timeout 120
+```
 
-完整包使用本機第14c階段模型與 smoke fixtures；不含原始感測資料、舊15秒模型、研究輸出、大型 tools/features.csv 或 .git 歷史。舊研究程式保留；歷史測試移到 tests/legacy。若要合併至現有專案，先備份；保留自己的 data/、outputs/ 和 Git 設定。
+Environment：`SENSORMOTION_REQUIRE_COMPACT_RF=1`、`OPENBLAS_NUM_THREADS=1`、`OMP_NUM_THREADS=1`、`MKL_NUM_THREADS=1`。`/api/health` 應顯示 version 0.9.1、live_transport delta-v1、rf_backend compact、grid_policy fixed-a1-observed-brackets-v1。health僅確認檔案存在與格式設定，非完整模型推論驗證。
 
-RF 已從原本 zlib 壓縮的 132,017,685 bytes 無損轉為 XZ 壓縮的 103,051,196 bytes（98.28 MiB），低於 GitHub 一般 Git 的 100 MiB 單檔限制，但仍屬大型檔案，須使用 Git 命令列而非網頁上傳。Manifest 已更新 RF 檔案 SHA-256；原始序列化內容未變，無須重訓。載入解壓後記憶體不會因檔案壓縮而變小。Render 請先測量記憶體，必要時先使用本機隧道；部署不保證適合免費記憶體額度。建議單 worker，避免多份模型常駐。模型資料夾目前仍加入 .gitignore，未自動開放公開上傳；確認研究資料及模型發布權限後再調整規則。kNN 包含轉換後訓練特徵，smoke_features.csv 也可能包含研究特徵。部署可用環境變數 `SENSORMOTION_MODEL_DIR` 指定模型目錄。Linux 可使用 `gunicorn backend.app:app --bind 0.0.0.0:$PORT --workers 1 --threads 2 --timeout 180`。此命令尚未在 Render 實測。
+保留既有 .gitignore 白名單及原始RF本機備份；不要再次上傳大型RF joblib、CSV原始資料或研究outputs。確認kNN及smoke特徵的發布權限。先測試再git add、commit、push。已追蹤的舊模型須用git rm --cached取消追蹤（保留本機）。
 
-## 驗收清單
+## 研究限制及驗收
 
-1. 執行 unittest，預期17個測試（含6個歷史研究測試、9個第15階段測試及2個真實標籤移除測試），其中3個需要 Flask。若缺套件請先安裝 requirements.txt。
-2. 開啟首頁/各頁，確認沒有15秒或裁切30秒的舊說明，三模型結果、時間軸、感測器分析可切換。
-3. 用一趟新的 Sensor Logger ZIP（Accelerometer/Gyroscope/Gravity）上傳，確認三模型有效視窗、運動指標及辨識結果；也測試沒有Gravity與資料中斷。
-4. 手機HTTPS：在靜止與移動情境測試線性加速度、角速度、衍生重力方向、事件取樣率，與同手機 Sensor Logger 配對確認。不同平台/裝置各測一次。
-5. 實際搭乘三種運具各做新行程，記錄開始、就緒、首個回傳、10/21/30秒、模型結果及實際標籤（另行記錄，不在網站輸入）。測試中斷、切換模型、停止/清除/CSV重新上傳。避免駕駛時操作手機。
-6. 觀察全三模型載入時記憶體與每次請求耗時，確認長行程時仍能更新。不要用投票比例當準確率。
+原169趟研究LORO的全部視窗Accuracy：RF 71.63%、SVM 66.85%、kNN 62.57%；完整行程Accuracy：71.01%、84.02%、80.47%。這些是歷史交叉驗證，非網站實測。T0/T5/T30裁切比較後保持原14c設定。60 Hz與較高精度不是保證；不宣稱已改善公車辨識或網站真實準確率。需同手機、同位置、同路段實測兩種API並與Sensor Logger比對。有效視窗率目標≥95%，需記錄首個有效視窗、請求耗時、資料間隔異常、完整行程正確性與三模型票數；錄製較長及多人同時使用的Render記憶體仍需驗證。
 
-先前第15階段容器已完成模型載入30/30 smoke predictions、研究函式AST一致性、合成原始資料的共同網格與截止隔離、缺Gravity、資料中斷、平票規則測試。Chromium隔離DOM使用模擬事件與直接Python推論橋接，成功SVM→全部模型→停止後三模型與六指標，無JS錯誤。**環境缺少Flask且安裝未成功，3個Flask HTTP測試跳過；Chromium網路導覽遭環境限制，因此不宣稱實際HTTP或手機實測通過。** 尚待驗收實際瀏覽器感測器、CDN圖表、GPS、HTTP、網站延遲與部署資源。
-
-## Render 512 MB 低記憶體推論修補（14c）
-
-- RF-H3 的300棵原始樹轉換成 `backend/models/a1_g6/RF-H3.compact.npz`，保留所有分裂門檻、葉節點類別與 median imputer。不是重新訓練；SVM、kNN 與70項特徵皆不變。
-- `model_manifest.json` 新增 `compact_rf` 欄位，記錄精簡檔案及來源模型的 SHA-256。網站優先使用精簡 RF，不載入原本的 `.joblib`。原始 RF 可留在本機備份；不要從本機刪除。
-- ZIP 只索引檔案成員，逐感測器串流讀取、摘要後釋放，不再一次展開所有 CSV。瀏覽器 CSV 也使用檔案串流；JSON 與部分大型 CSV 仍可能占用大量記憶體。保留現有 API 與前端。
-- Render Start Command 維持 `gunicorn --chdir backend app:app --bind 0.0.0.0:$PORT --workers 1 --threads 1 --timeout 120`。建議 Environment 設 `SENSORMOTION_REQUIRE_COMPACT_RF=1`、`OPENBLAS_NUM_THREADS=1`、`OMP_NUM_THREADS=1`、`MKL_NUM_THREADS=1`。`/api/health` 顯示 `rf_backend: compact`。
-- 本機先執行 `python -m unittest discover -s tests -v` 再 `python backend/app.py`。既有 `install_models.py` 若重新匯入第14c原始模型包，會覆蓋 Manifest；要再執行 `python tools/export_compact_rf.py`（僅本機、有足夠RAM）重建精簡 RF，或重套本修補包。不要在 Render 512 MB 服務中進行轉換。
-- 性能參考及測試限制見 `docs/render_optimization_test_log.txt`。正式 Render 效能、實際手機與大檔案仍須實測。
+本版測試結果見 docs/v091_validation.md。原始感測資料、研究輸出與Git歷史不在完整版內。六項運動指標是客觀手機運動指標，不等同駕駛評分或乘坐舒適度。投票一致比例不是機率或準確率。
