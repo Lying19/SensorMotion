@@ -34,33 +34,133 @@ function resultEl(tag,cls,text){const e=document.createElement(tag);if(cls)e.cla
 function formatDuration(seconds){if(seconds==null||!Number.isFinite(Number(seconds)))return "—";const n=Math.max(0,Math.round(Number(seconds))),h=Math.floor(n/3600),m=Math.floor(n%3600/60);return (h?h+"小時":"")+(m||h?m+"分":"")+(n%60)+"秒";}
 function recordingDuration(){const values=Object.values(datasets).map(d=>d.duration_seconds).filter(v=>typeof v==="number"&&Number.isFinite(v));return values.length?Math.max(...values):null;}
 const predictionTimelines=new WeakMap();
-function resetPredictionTimeline(host){predictionTimelines.delete(host);}
+function resetPredictionTimeline(host){predictionTimelines.delete(host);if(host.id==='predictionRows')for(const name of ['RF','SVM','kNN'])delete host.dataset[name];}
 function predictionStrip(host,name,m,q){
   let state=predictionTimelines.get(host);if(!state){state=new Map();predictionTimelines.set(host,state);}
   let item=state.get(name);if(!item){item={strip:resultEl('div','timeline-strip'),values:[]};state.set(name,item);}
-  const strip=item.strip,old=item.values,offset=item.offset??0,follow=item.follow??true;
-  const bins=new Map(m.windows.map(w=>[w.window_index,String(w.prediction).toLowerCase()])),frag=document.createDocumentFragment();
+  const strip=item.strip,old=item.values;
+  // Preserve scroll position in both the live showcase and detached research cards.
+  if(strip.isConnected&&strip.clientWidth>0)item.offset=strip.scrollLeft;
+  const offset=item.offset??0;
+  // Start at zero, append left-to-right and preserve manual scroll. Never auto-jump to newest.
+  const bins=new Map((m?.windows||[]).map(w=>[w.window_index,String(w.prediction).toLowerCase()])),frag=document.createDocumentFragment();
   if(old.length>q.total_windows){strip.replaceChildren();old.length=0;}
-  for(let i=0;i<q.total_windows;i++){const k=bins.get(i)||'unknown';let cell=strip.children[i];if(!cell){cell=resultEl('span','timeline-cell');if(i%5===0)cell.dataset.tick=i+'s';frag.append(cell);}if(old[i]!==k||i>=old.length){cell.style.background=RESULT_COLORS[k]||RESULT_COLORS.unknown;cell.title=`${i}秒起：${LABELS[k]||'無有效視窗'}`;}old[i]=k;}
-  strip.append(frag);requestAnimationFrame(()=>{if(strip.isConnected)strip.scrollLeft=follow?strip.scrollWidth:offset;});return strip;
+  for(let i=0;i<q.total_windows;i++){const k=bins.get(i)||'unknown';let cell=strip.children[i];if(!cell){cell=resultEl('span','timeline-cell');if(i%5===0)cell.dataset.tick=i+'s';frag.append(cell);}if(old[i]!==k||i>=old.length){cell.dataset.kind=k;cell.style.background=RESULT_COLORS[k]||RESULT_COLORS.unknown;cell.title=`${i}秒起：${LABELS[k]||'無有效視窗'}`;}old[i]=k;}
+  strip.append(frag);requestAnimationFrame(()=>{if(strip.isConnected)strip.scrollLeft=offset;});return strip;
 }
+
+/* Comparison-only transport scene: static artwork with a one-shot arrival. */
+const TRANSPORT_ART={
+  mrt:{
+    scenery:`<rect width="320" height="126" fill="#eaf0fe"/>
+      <path d="M0 76V35Q0 9 28 9H292Q320 9 320 35V76" fill="#d3dff2" stroke="#b4c4e1" stroke-width="2"/>
+      <path d="M15 72V39Q15 25 29 25H291Q305 25 305 39V72" fill="#e9effb"/>
+      <path d="M32 17H288" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>
+      <path d="M0 73H320" stroke="#afbbd0" stroke-width="3"/>
+      <rect y="77" width="320" height="17" fill="#c0cadb"/>
+      <path d="M0 79H320" stroke="#edbd55" stroke-width="3" stroke-dasharray="12 5"/>
+      <rect y="94" width="320" height="32" fill="#526079"/>
+      <path d="M0 109H320" stroke="#b5c0d2" stroke-width="17" stroke-dasharray="5 16"/>
+      <path d="M0 101H320M0 117H320" stroke="#e2e8f0" stroke-width="3"/>
+      <rect x="244" y="31" width="48" height="17" rx="4" fill="#526dd2"/>
+      <text x="268" y="43" fill="#fff" font-size="10" font-weight="700" text-anchor="middle">MRT</text>`,
+    body:`<g transform="translate(41 40)">
+      <ellipse cx="119" cy="64" rx="115" ry="4" fill="#26324a" opacity=".19"/>
+      <path d="M5 6H103V55H5Q0 55 0 49V13Q0 6 5 6Z" fill="#f8fafc" stroke="#697994" stroke-width="1.5"/>
+      <rect x="103" y="10" width="7" height="43" rx="1" fill="#74839a"/>
+      <path d="M110 6H201Q218 6 229 23L237 35V49Q237 55 230 55H110Z" fill="#f8fafc" stroke="#697994" stroke-width="1.5"/>
+      <path d="M1 40H103M110 40H235" stroke="#526dd2" stroke-width="12"/>
+      <path d="M218 12Q227 18 234 35H212V12Z" fill="#293b55"/>
+      <path d="M216 15H220L229 31H216Z" fill="#a8cee7"/>
+      <g fill="#466680" stroke="#d7e4ed" stroke-width="1.4">
+      <rect x="8" y="13" width="21" height="18" rx="2"/><rect x="34" y="13" width="17" height="18" rx="2"/>
+      <rect x="57" y="13" width="17" height="18" rx="2"/><rect x="79" y="13" width="16" height="18" rx="2"/>
+      <rect x="117" y="13" width="18" height="18" rx="2"/><rect x="140" y="13" width="18" height="18" rx="2"/>
+      <rect x="163" y="13" width="18" height="18" rx="2"/><rect x="186" y="13" width="20" height="18" rx="2"/>
+      </g><path d="M31 10V53M54 10V53M137 10V53M160 10V53" stroke="#8393a7" stroke-width="1.2"/>
+      <rect x="226" y="44" width="8" height="5" rx="2" fill="#ffdf84"/>
+      <g fill="#26324a"><circle cx="21" cy="57" r="6"/><circle cx="81" cy="57" r="6"/><circle cx="133" cy="57" r="6"/><circle cx="207" cy="57" r="6"/></g>
+      </g>`},
+  bus:{
+    scenery:`<rect width="320" height="126" fill="#edf8f3"/>
+      <g fill="#cce5de"><rect x="7" y="32" width="41" height="46" rx="2"/><rect x="54" y="16" width="41" height="62" rx="2"/><rect x="105" y="39" width="28" height="39" rx="2"/><rect x="203" y="22" width="43" height="56" rx="2"/><rect x="252" y="34" width="32" height="44" rx="2"/></g>
+      <g stroke="#f6fcfa" stroke-width="3" stroke-dasharray="6 5"><path d="M14 43H43M14 56H43M62 29H87M62 42H87M62 55H87M211 35H239M211 48H239M259 48H277"/></g>
+      <path d="M0 77H320V91H0Z" fill="#cbded6"/><path d="M0 88H320" stroke="#fff" stroke-width="2"/>
+      <rect x="293" y="30" width="3" height="47" rx="1" fill="#7d9c93"/>
+      <rect x="280" y="27" width="29" height="20" rx="4" fill="#319b79"/><text x="294.5" y="40" fill="#fff" font-size="10" text-anchor="middle" font-weight="700">BUS</text>
+      <rect y="91" width="320" height="35" fill="#68758b"/>
+      <path d="M0 109H320" stroke="#fff" stroke-width="2" stroke-dasharray="21 14" opacity=".85"/>
+      <path d="M0 123H320" stroke="#c2cbd8" stroke-width="2"/>`,
+    body:`<g transform="translate(58 25)">
+      <ellipse cx="102" cy="73" rx="103" ry="5" fill="#26324a" opacity=".19"/>
+      <path d="M4 4Q0 4 0 13V58Q0 65 8 65H194Q204 65 204 55V24Q204 4 188 4Z" fill="#f9fcfb" stroke="#50766c" stroke-width="1.6"/>
+      <rect x="1" y="42" width="202" height="15" fill="#319b79"/>
+      <path d="M9 12H173V38H9Z" fill="#426a7e"/>
+      <g fill="#a8cfda"><rect x="13" y="15" width="26" height="20" rx="2"/><rect x="44" y="15" width="24" height="20" rx="2"/><rect x="73" y="15" width="25" height="20" rx="2"/><rect x="103" y="15" width="26" height="20" rx="2"/><rect x="134" y="15" width="35" height="20" rx="2"/></g>
+      <path d="M177 12H188Q198 12 198 27V38H177Z" fill="#304a60"/>
+      <path d="M180 15H188Q195 15 195 27V35H180Z" fill="#b4d5e6"/>
+      <path d="M71 12V59M100 12V59M132 12V59M171 12V59" stroke="#74968f" stroke-width="1.4"/>
+      <rect x="2" y="50" width="6" height="7" rx="2" fill="#e17465"/>
+      <rect x="194" y="50" width="8" height="6" rx="2" fill="#ffe5a1"/>
+      <g fill="#26324a"><circle cx="35" cy="64" r="12"/><circle cx="169" cy="64" r="12"/></g>
+      <g fill="#b8c4cd"><circle cx="35" cy="64" r="5"/><circle cx="169" cy="64" r="5"/></g></g>`},
+  car:{
+    scenery:`<rect width="320" height="126" fill="#fff5e9"/>
+      <path d="M0 69L42 43 82 69 125 35 175 70 224 40 277 69 320 45V84H0Z" fill="#f3ddc1"/>
+      <g fill="#e6d5bb"><rect x="20" y="50" width="34" height="28" rx="2"/><rect x="73" y="40" width="38" height="38" rx="2"/><rect x="239" y="33" width="38" height="45" rx="2"/></g>
+      <path d="M0 78H320V91H0Z" fill="#d5dbe2"/><path d="M0 80H320" stroke="#f8fafc" stroke-width="3"/>
+      <path d="M18 78V35H35M275 78V35H292" fill="none" stroke="#a5aebd" stroke-width="3" stroke-linecap="round"/>
+      <rect y="91" width="320" height="35" fill="#68758b"/>
+      <path d="M0 109H320" stroke="#fff" stroke-width="2" stroke-dasharray="21 14" opacity=".85"/>
+      <path d="M0 123H320" stroke="#c2cbd8" stroke-width="2"/>`,
+    body:`<g transform="translate(69 39)">
+      <ellipse cx="92" cy="59" rx="92" ry="5" fill="#26324a" opacity=".19"/>
+      <path d="M2 36Q2 28 19 24L39 20 57 6Q65 0 77 0H113Q124 0 135 10L151 23 168 26Q181 30 183 40V49Q181 53 173 53H9Q0 53 0 46Z" fill="#d99042" stroke="#9a632b" stroke-width="1.5"/>
+      <path d="M46 21 63 8Q68 5 78 5H91V23H46ZM96 5H111Q121 5 131 14L141 23H96Z" fill="#435c75"/>
+      <path d="M52 19 65 10Q70 7 79 7H87V19Z" fill="#b4d3e6"/>
+      <path d="M99 8H111Q121 8 133 20H99Z" fill="#b4d3e6"/>
+      <path d="M94 25V46M43 25L39 44M144 26L147 43" stroke="#ac702e" stroke-width="1.4"/>
+      <path d="M99 31H109M54 31H64" stroke="#f9e2c3" stroke-width="2.5" stroke-linecap="round"/>
+      <path d="M4 32H17V38H3" fill="#df5c52"/><path d="M168 31Q177 34 180 39H165Z" fill="#fff3c5"/>
+      <g fill="#26324a"><circle cx="37" cy="51" r="12"/><circle cx="148" cy="51" r="12"/></g>
+      <g fill="#b8c4cd"><circle cx="37" cy="51" r="5"/><circle cx="148" cy="51" r="5"/></g></g>`}
+};
+function transportScene(kind,arrive){
+  const scene=resultEl('div','transport-scene');
+  scene.setAttribute('aria-hidden','true');
+  const art=TRANSPORT_ART[kind];
+  if(!art)return scene;
+  scene.classList.add('transport-scene-'+kind);
+  scene.innerHTML=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 126" focusable="false">
+    ${art.scenery}<g class="transport-vehicle${arrive?' transport-arrive':''}">${art.body}</g></svg>`;
+  return scene;
+}
+
 function renderModelCards(host,inf){
-  const prior=predictionTimelines.get(host);if(prior)for(const item of prior.values()){item.offset=item.strip.scrollLeft;item.follow=item.strip.scrollWidth-item.strip.clientWidth-item.offset<30;}
+  const prior=predictionTimelines.get(host);if(prior)for(const item of prior.values()){if(item.strip.isConnected&&item.strip.clientWidth>0)item.offset=item.strip.scrollLeft;}
   host.replaceChildren();
   const q=inf?.quality;
   if(q)host.append(resultEl('div','panel pad prediction-quality',`原始感測器時長 ${formatDuration(q.recording_duration_seconds)}｜共同網格分析時長 ${formatDuration(q.analysis_duration_seconds)}｜有效視窗 ${q.valid_windows}/${q.total_windows}（${q.valid_pct}%）｜間隔異常 ${q.gap_windows}｜無效特徵 ${q.nonfinite_windows}｜不足視窗 ${q.insufficient_windows??0}｜重力有效 ${q.gravity_valid_windows??0}/${q.valid_windows}${q.latest_window_valid?'':'｜最近已完成視窗無效，顯示歷史累積結果'}`));
   if(inf?.status!=='ok'){host.append(resultEl('div','panel pad prediction-quality',inf?.message||'等待有效資料'));return;}
-  for(const name of ['SVM','RF','kNN']){
+  for(const name of ['RF','SVM','kNN']){
     const m=inf.models[name];if(!m)continue;
     const card=resultEl('article','panel pad prediction-card');host.append(card);
     const tied=Object.keys(m.vote_counts).filter(k=>m.vote_counts[k]===Math.max(...Object.values(m.vote_counts)));
     const label=m.label+(m.tie?'（平票，取近期類別）':'');
     const verdict=resultEl('h3','prediction-result',`累積辨識：${label}`);
-    const vehicle=resultEl('div','vehicle-icon',({mrt:'🚇',bus:'🚌',car:'🚗'})[String(m.prediction).toLowerCase()]||'');vehicle.setAttribute('aria-hidden','true');if(host.dataset[ name ]!==m.prediction){vehicle.classList.add('vehicle-enter');host.dataset[name]=m.prediction;}card.append(vehicle);
+    const kind=String(m.prediction||'').toLowerCase(),arrive=host.dataset[name]!==m.prediction;
+    let vehicle;
+    if(host.id==='predictionRows'&&TRANSPORT_ART[kind]){
+      vehicle=transportScene(kind,arrive);
+    }else{
+      vehicle=resultEl('div','vehicle-icon',({mrt:'🚇',bus:'🚌',car:'🚗'})[kind]||'');
+      vehicle.setAttribute('aria-hidden','true');if(arrive)vehicle.classList.add('vehicle-enter');
+    }
+    host.dataset[name]=m.prediction;card.append(vehicle);
     verdict.style.color=m.tie?'inherit':(RESULT_COLORS[String(m.prediction||'').toLowerCase()]||'inherit');
     const ratio=m.vote_ratios?.[m.prediction];
     const confidence=Number.isFinite(ratio)?`${(ratio*100).toFixed(1)}%`:'—';
-    card.append(resultEl('h2','',name+(name==='SVM'?'（預設）':'')),verdict,resultEl('p','prediction-confidence',`投票一致比例：${confidence}${m.tie?'（平票）':''}`));
+    card.append(resultEl('h2','',name+(name==='RF'?'（預設）':'')),verdict,resultEl('p','prediction-confidence',`投票一致比例：${confidence}${m.tie?'（平票）':''}`));
     for(const [key,p] of Object.entries(m.vote_ratios)){
       const k=key.toLowerCase(),row=resultEl('div','prediction-bar'),track=resultEl('div','prediction-track'),fill=resultEl('div','prediction-fill');fill.style.width=`${p*100}%`;fill.style.background=RESULT_COLORS[k];track.append(fill);row.append(resultEl('span','',LABELS[k]),track,resultEl('span','prediction-percent',`${m.vote_counts[key]}票 ${(p*100).toFixed(1)}%`));card.append(row);
     }

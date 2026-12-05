@@ -17,7 +17,9 @@ app.config["MAX_CONTENT_LENGTH"] = 100 * 1024 * 1024
 
 @app.get("/")
 def index():
-    return send_from_directory(FRONTEND, "index.html")
+    response = send_from_directory(FRONTEND, "index.html", max_age=0)
+    response.headers["Cache-Control"] = "no-cache, max-age=0, must-revalidate"
+    return response
 
 @app.post("/api/upload")
 def upload():
