@@ -160,8 +160,7 @@ function renderModelCards(host,inf){
     verdict.style.color=m.tie?'inherit':(RESULT_COLORS[String(m.prediction||'').toLowerCase()]||'inherit');
     const ratio=m.vote_ratios?.[m.prediction];
     const confidence=Number.isFinite(ratio)?`${(ratio*100).toFixed(1)}%`:'—';
-    card.append(resultEl('h2','',name+(name==='RF'?'（預設）':'')),verdict,resultEl('p','prediction-confidence',`投票一致比例：${confidence}${m.tie?'（平票）':''}`));
-    for(const [key,p] of Object.entries(m.vote_ratios)){
+    card.append(resultEl('h2','',name+(name==='RF'&&host.id!=='predictionRows'?'（預設）':'')),verdict,resultEl('p','prediction-confidence',`投票一致比例：${confidence}${m.tie?'（平票）':''}`));    for(const [key,p] of Object.entries(m.vote_ratios)){
       const k=key.toLowerCase(),row=resultEl('div','prediction-bar'),track=resultEl('div','prediction-track'),fill=resultEl('div','prediction-fill');fill.style.width=`${p*100}%`;fill.style.background=RESULT_COLORS[k];track.append(fill);row.append(resultEl('span','',LABELS[k]),track,resultEl('span','prediction-percent',`${m.vote_counts[key]}票 ${(p*100).toFixed(1)}%`));card.append(row);
     }
     card.append(resultEl('h3','','2秒視窗時間軸（每1秒起始）'));
